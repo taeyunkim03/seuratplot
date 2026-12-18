@@ -6,7 +6,7 @@ import json
 
 import numpy as np
 import pytest
-from conftest import DATA
+from conftest import DATA, needs_reference_libm
 
 from seuratplot import _rhash, _rmath
 from seuratplot._breaks import log_breaks
@@ -29,7 +29,6 @@ def _one(text: str) -> float:
 def test_mean_sum_var_are_bit_identical(name):
     x = _vec(name)
     assert _rmath.r_mean(x) == _one(R["mean"][name])
-    assert _rmath.r_mean(_rmath.expm1(x)) == _one(R["mean_expm1"][name])
     assert _rmath.r_sum(x) == _one(R["sum"][name])
     assert _rmath.r_var(x) == _one(R["var"][name])
     assert _rmath.bw_nrd0(x) == pytest.approx(_one(R["bw"][name]), rel=1e-14)
@@ -39,7 +38,32 @@ def test_mean_sum_var_are_bit_identical(name):
 def test_scale_is_bit_identical(name):
     x = _vec(name)
     assert np.array_equal(_rmath.r_scale(x), [float.fromhex(v) for v in R["scale"][name]])
-    assert np.array_equal(_rmath.r_scale(_rmath.log1p(x)), [float.fromhex(v) for v in R["scale_log1p"][name]])
+
+
+# expm1 and log1p come from the C math library of the system, as in R. The stored values are from R on Linux,
+# so the last bit is only compared there. Everywhere else the values have to agree closely.
+@pytest.mark.parametrize("name", ["x1", "x2", "x3", "x4"])
+def test_mean_after_expm1_is_close_on_every_system(name):
+    assert _rmath.r_mean(_rmath.expm1(_vec(name))) == pytest.approx(_one(R["mean_expm1"][name]), rel=1e-14)
+
+
+@pytest.mark.parametrize("name", ["x1", "x2", "x3"])
+def test_scale_after_log1p_is_close_on_every_system(name):
+    want = [float.fromhex(v) for v in R["scale_log1p"][name]]
+    np.testing.assert_allclose(_rmath.r_scale(_rmath.log1p(_vec(name))), want, rtol=1e-12, atol=1e-14)
+
+
+@needs_reference_libm
+@pytest.mark.parametrize("name", ["x1", "x2", "x3", "x4"])
+def test_mean_after_expm1_is_bit_identical(name):
+    assert _rmath.r_mean(_rmath.expm1(_vec(name))) == _one(R["mean_expm1"][name])
+
+
+@needs_reference_libm
+@pytest.mark.parametrize("name", ["x1", "x2", "x3"])
+def test_scale_after_log1p_is_bit_identical(name):
+    want = [float.fromhex(v) for v in R["scale_log1p"][name]]
+    assert np.array_equal(_rmath.r_scale(_rmath.log1p(_vec(name))), want)
 
 
 @pytest.mark.parametrize("name", ["x1", "x2", "x3"])
