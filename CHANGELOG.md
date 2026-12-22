@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 0.1.0 (2026-12-22)
 
 First release. Licensed under GPL-3.0-or-later.
 
